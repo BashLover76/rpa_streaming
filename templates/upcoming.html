@@ -1,0 +1,30 @@
+{% extends "base.html" %}
+{% block title %}À venir{% endblock %}
+{% block content %}
+<section class="summary">
+  <div>
+    <h1>À venir pour votre profil</h1>
+    <p>Films et séries à venir, sélectionnés selon l’historique du profil actif.</p>
+  </div>
+  <div class="stats"><span><strong>{{ upcoming|length }}</strong> sorties</span></div>
+</section>
+
+{% if upcoming %}
+<section class="related-panel upcoming-page-panel">
+  <div class="related-grid">
+    {% for item in upcoming %}
+    <a class="related-tile" href="{{ url_for('series_detail', series_id=item.serie_id) }}">
+      <div class="related-poster">
+        {% if item.poster_url %}<img src="{{ item.poster_url }}" alt="Affiche de {{ item.titre }}" loading="lazy">{% endif %}
+        <span class="platform-logo tile-platform platform-{{ item.plateforme or 'unknown' }}">{{ platform_labels.get(item.plateforme or 'unknown', item.plateforme or 'unknown') }}</span>
+      </div>
+      <strong>{{ item.titre }}</strong>
+      <small>{{ item.date_diffusion }} · S{{ item.saison }} E{{ item.episode }}</small>
+    </a>
+    {% endfor %}
+  </div>
+</section>
+{% else %}
+<p class="empty">Aucune sortie future correspondant à l’historique du profil actif.</p>
+{% endif %}
+{% endblock %}

@@ -402,6 +402,30 @@ button {
   margin-bottom: 20px;
 }
 
+.kpi-ingestion-platforms {
+  display: grid;
+  gap: 6px;
+  margin-bottom: 20px;
+}
+
+.kpi-ingestion-platforms .ingestion-run-card {
+  display: grid;
+  grid-template-columns: 150px minmax(0, 1fr);
+  gap: 8px 14px;
+  min-width: 0;
+  min-height: 0;
+  padding: 10px 12px;
+}
+
+.kpi-ingestion-platforms .compact-list {
+  margin-top: 0;
+}
+
+.kpi-ingestion-platforms .ingestion-run-entry {
+  font-size: 0.82rem;
+  padding: 7px 10px;
+}
+
 .platform-pill {
   display: flex;
   justify-content: space-between;

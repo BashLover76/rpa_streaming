@@ -364,6 +364,19 @@ def create_app() -> Flask:
             profile_options=profile_options(),
         )
 
+    @app.get("/upcoming")
+    def upcoming_view():
+        active_profile = resolve_profile()
+        upcoming = fetch_profile_upcoming_recommendations(
+            0, [], profile_key=active_profile["key"], limit=48
+        )
+        return render_template(
+            "upcoming.html",
+            upcoming=upcoming,
+            active_profile=active_profile,
+            platform_labels=PLATFORM_LABELS,
+        )
+
     @app.get("/series/<int:series_id>")
     def series_detail(series_id: int):
         active_profile = resolve_profile()
@@ -384,11 +397,6 @@ def create_app() -> Flask:
             serie["genres_list"],
             profile_key=active_profile["key"],
         )
-        upcoming_recommendations = fetch_profile_upcoming_recommendations(
-            series_id,
-            serie["genres_list"],
-            profile_key=active_profile["key"],
-        )
         profile_progress = fetch_profile_progress(series_id)
         status = infer_status(serie, upcoming, full_calendar)
         return render_template(
@@ -401,7 +409,6 @@ def create_app() -> Flask:
             status=status,
             platform_marks=PLATFORM_MARKS,
             related_series=related_series,
-            upcoming_recommendations=upcoming_recommendations,
             active_profile=active_profile,
             profile_progress=profile_progress,
         )

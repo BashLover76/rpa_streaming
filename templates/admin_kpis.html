@@ -36,7 +36,7 @@
 
 <section class="admin-section">
   <h2>5 dernières ingestions par plateforme</h2>
-  <div class="platform-grid">
+  <div class="kpi-ingestion-platforms">
     {% for platform, runs in kpis.recent_ingestions.items() %}
       <article class="kpi-card ingestion-run-card">
         <span class="platform-label"><b class="platform-mark platform-{{ platform }}">{{ platform_labels.get(platform, platform) }}</b></span>
