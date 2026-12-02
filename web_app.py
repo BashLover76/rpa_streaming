@@ -2227,23 +2227,32 @@ def fetch_profile_upcoming_recommendations(
         else "DATE(c.date_diffusion), s.titre COLLATE NOCASE"
     )
     rows = get_db().execute(
-        f"""SELECT c.serie_id, c.saison, c.episode, c.titre_episode,
-                  c.date_diffusion, c.episode_url, s.titre, s.poster_url,
+        f"""SELECT upcoming.serie_id, upcoming.saison, upcoming.episode,
+                  upcoming.titre_episode, upcoming.date_diffusion,
+                  upcoming.episode_url, s.titre, s.poster_url,
                   s.plateforme, s.genres
-           FROM calendar c JOIN series s ON s.id = c.serie_id
-           WHERE c.date_diffusion >= DATE('now')
-             AND c.serie_id != ?
+           FROM (
+             SELECT serie_id, saison, episode, titre_episode,
+                    date_diffusion, episode_url
+             FROM calendar
+             UNION ALL
+             SELECT serie_id, NULL, NULL, NULL, release_date, source_url
+             FROM upcoming_sources
+           ) upcoming
+           JOIN series s ON s.id = upcoming.serie_id
+           WHERE upcoming.date_diffusion >= DATE('now')
+             AND upcoming.serie_id != ?
              AND NOT EXISTS (
                  SELECT 1 FROM calendar released
-                 WHERE released.serie_id = c.serie_id
+                 WHERE released.serie_id = upcoming.serie_id
                    AND released.date_diffusion < DATE('now')
              )
              AND (? IS NULL OR NOT EXISTS (
                  SELECT 1 FROM history h
-                 WHERE h.serie_id = c.serie_id AND h.profile_key = ?
+                 WHERE h.serie_id = upcoming.serie_id AND h.profile_key = ?
              ))
-           ORDER BY {order_by},
-                    c.saison, c.episode""",
+           ORDER BY {order_by.replace('c.', 'upcoming.')},
+                    upcoming.saison, upcoming.episode""",
         (series_id, profile_key, profile_key),
     ).fetchall()
     recommendations: list[dict[str, Any]] = []

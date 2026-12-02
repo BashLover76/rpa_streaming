@@ -113,6 +113,20 @@ class StreamingDB:
                     UNIQUE (serie_id, saison, episode, date_vu, plateforme_source)
                 );
 
+                CREATE TABLE IF NOT EXISTS upcoming_sources (
+                    id INTEGER PRIMARY KEY,
+                    serie_id INTEGER NOT NULL REFERENCES series(id) ON DELETE CASCADE,
+                    platform TEXT,
+                    release_date TEXT NOT NULL,
+                    source_name TEXT NOT NULL,
+                    source_url TEXT NOT NULL,
+                    discovered_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                    UNIQUE (serie_id, release_date, source_url)
+                );
+
+                CREATE INDEX IF NOT EXISTS upcoming_sources_date
+                    ON upcoming_sources(release_date, serie_id);
+
                 CREATE TABLE IF NOT EXISTS series_aliases (
                     titre TEXT NOT NULL,
                     plateforme TEXT NOT NULL,

@@ -3,7 +3,7 @@ PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
 PROJECT_DIR=${RPA_STREAMING_HOME:-$HOME/rpa_streaming}
 
 # Refresh future releases and local BetaSeries calendars once per day.
-30 3 * * * cd "$PROJECT_DIR" && ./.venv/bin/python main_ingestion.py --skip-rpa --skip-crunchyroll-api --skip-resolution --sync-betaseries-member-series --betaseries-days-before 365 --betaseries-days-after 180
+30 3 * * * cd "$PROJECT_DIR" && ./.venv/bin/python tools/sync_upcoming_sources.py >> logs/upcoming-sources.log 2>&1 && ./.venv/bin/python main_ingestion.py --skip-rpa --skip-crunchyroll-api --skip-resolution --sync-betaseries-member-series --betaseries-days-before 365 --betaseries-days-after 180
 
 # Full ingestion every day at 04:00.
 0 4 * * * cd "$PROJECT_DIR" && ./.venv/bin/python main_ingestion.py --cdp-url http://127.0.0.1:9222 --cdp-timeout-ms 30000 --rpa-mode full --skip-crunchyroll-api --reconcile-existing --retry-unresolved

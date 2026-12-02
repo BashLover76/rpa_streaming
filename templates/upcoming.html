@@ -28,7 +28,7 @@
         <span class="platform-logo tile-platform platform-{{ item.plateforme or 'unknown' }}">{{ platform_labels.get(item.plateforme or 'unknown', item.plateforme or 'unknown') }}</span>
       </div>
       <strong>{{ item.titre }}</strong>
-      <small>{{ item.date_diffusion }} · S{{ item.saison }} E{{ item.episode }}</small>
+      <small>{{ item.date_diffusion }}{% if item.saison and item.episode %} · S{{ item.saison }} E{{ item.episode }}{% endif %}</small>
     </a>
     {% endfor %}
   </div>
