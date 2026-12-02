@@ -11,10 +11,10 @@
     <header class="topbar">
       <a class="brand" href="{{ url_for('index') }}">Streaming DB</a>
       <nav>
+        <a href="{{ url_for('upcoming_view') }}" {% if request.endpoint == 'upcoming_view' %}aria-current="page"{% endif %}>À venir <span class="beta-badge">BETA</span></a>
         <a href="{{ url_for('index') }}">{{ t("series") }}</a>
         <a href="{{ url_for('movies_view') }}" {% if request.endpoint == 'movies_view' %}aria-current="page"{% endif %}>{{ t("movies") }}</a>
         <a href="{{ url_for('calendar_view') }}" {% if request.endpoint == 'calendar_view' %}aria-current="page"{% endif %}>{{ t("calendar") }}</a>
-        <a href="{{ url_for('upcoming_view') }}" {% if request.endpoint == 'upcoming_view' %}aria-current="page"{% endif %}>À venir</a>
         <a href="{{ url_for('admin_view') }}" {% if request.endpoint == 'admin_view' %}aria-current="page"{% endif %}>{{ t("admin") }}</a>
       </nav>
       <div class="language-switcher" aria-label="{{ t('language') }}">

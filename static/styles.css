@@ -700,6 +700,30 @@ article {
   white-space: nowrap;
 }
 
+.ingestion-run-date {
+  font-size: inherit;
+  font-weight: 600;
+}
+
+.beta-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 5px;
+  border: 1px solid color-mix(in srgb, var(--accent) 70%, var(--line));
+  border-radius: 999px;
+  color: var(--accent);
+  font-size: 0.62rem;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  line-height: 1;
+  vertical-align: middle;
+}
+
+.beta-badge-large {
+  margin-left: 6px;
+  font-size: 0.7rem;
+}
+
 .ingestion-run-info,
 .ingestion-run-profiles {
   color: var(--muted);
