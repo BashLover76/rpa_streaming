@@ -379,7 +379,16 @@ def create_app() -> Flask:
                 serie.get("episodes_count") or serie["watched_episode_count"]
             )
         serie["genres_list"] = parse_genres(serie.get("genres"))
-        related_series = fetch_related_series(series_id, serie["genres_list"])
+        related_series = fetch_related_series(
+            series_id,
+            serie["genres_list"],
+            profile_key=active_profile["key"],
+        )
+        upcoming_recommendations = fetch_profile_upcoming_recommendations(
+            series_id,
+            serie["genres_list"],
+            profile_key=active_profile["key"],
+        )
         profile_progress = fetch_profile_progress(series_id)
         status = infer_status(serie, upcoming, full_calendar)
         return render_template(
@@ -392,6 +401,7 @@ def create_app() -> Flask:
             status=status,
             platform_marks=PLATFORM_MARKS,
             related_series=related_series,
+            upcoming_recommendations=upcoming_recommendations,
             active_profile=active_profile,
             profile_progress=profile_progress,
         )
@@ -2103,10 +2113,24 @@ def fetch_genres(content_type: str = "series") -> list[str]:
 
 
 def fetch_related_series(
-    series_id: int, genres: list[str], limit: int = 12
+    series_id: int,
+    genres: list[str],
+    limit: int = 12,
+    *,
+    profile_key: str | None = None,
 ) -> list[dict[str, Any]]:
-    """Return local suggestions sharing at least one known genre."""
-    if not genres:
+    """Return available local suggestions relevant to the active profile."""
+    wanted = {genre.casefold() for genre in genres}
+    if profile_key:
+        profile_rows = get_db().execute(
+            """SELECT DISTINCT s.genres
+               FROM history h JOIN series s ON s.id = h.serie_id
+               WHERE h.profile_key = ? AND s.genres IS NOT NULL""",
+            (profile_key,),
+        ).fetchall()
+        for row in profile_rows:
+            wanted.update(genre.casefold() for genre in parse_genres(row[0]))
+    if not wanted:
         return []
     rows = (
         get_db()
@@ -2118,10 +2142,15 @@ def fetch_related_series(
         FROM series
         LEFT JOIN calendar AS c ON c.serie_id = series.id
         WHERE series.id != ?
+          AND (? IS NULL OR NOT EXISTS (
+              SELECT 1 FROM history profile_history
+              WHERE profile_history.serie_id = series.id
+                AND profile_history.profile_key = ?
+          ))
         GROUP BY series.id
         ORDER BY titre COLLATE NOCASE
         """,
-            (series_id,),
+            (series_id, profile_key, profile_key),
         )
         .fetchall()
     )
@@ -2138,6 +2167,58 @@ def fetch_related_series(
             related.append(item)
     related.sort(key=lambda item: (-item["match_score"], item["titre"].casefold()))
     return related[:limit]
+
+
+def fetch_profile_upcoming_recommendations(
+    series_id: int,
+    genres: list[str],
+    *,
+    profile_key: str | None,
+    limit: int = 12,
+) -> list[dict[str, Any]]:
+    """Return future releases matching the active profile's viewing taste."""
+    wanted = {genre.casefold() for genre in genres}
+    if profile_key:
+        rows = get_db().execute(
+            """SELECT DISTINCT s.genres
+               FROM history h JOIN series s ON s.id = h.serie_id
+               WHERE h.profile_key = ? AND s.genres IS NOT NULL""",
+            (profile_key,),
+        ).fetchall()
+        for row in rows:
+            wanted.update(genre.casefold() for genre in parse_genres(row[0]))
+    if not wanted:
+        return []
+    rows = get_db().execute(
+        """SELECT c.serie_id, c.saison, c.episode, c.titre_episode,
+                  c.date_diffusion, c.episode_url, s.titre, s.poster_url,
+                  s.plateforme, s.genres
+           FROM calendar c JOIN series s ON s.id = c.serie_id
+           WHERE c.date_diffusion >= DATE('now')
+             AND c.serie_id != ?
+             AND (? IS NULL OR NOT EXISTS (
+                 SELECT 1 FROM history h
+                 WHERE h.serie_id = c.serie_id AND h.profile_key = ?
+             ))
+           ORDER BY DATE(c.date_diffusion), s.titre COLLATE NOCASE,
+                    c.saison, c.episode""",
+        (series_id, profile_key, profile_key),
+    ).fetchall()
+    recommendations: list[dict[str, Any]] = []
+    seen: set[tuple[int, str | None]] = set()
+    for row in rows:
+        item = dict(row)
+        item_genres = parse_genres(item.get("genres"))
+        if not wanted.intersection(genre.casefold() for genre in item_genres):
+            continue
+        key = (int(item["serie_id"]), item.get("date_diffusion"))
+        if key in seen:
+            continue
+        seen.add(key)
+        recommendations.append(item)
+        if len(recommendations) >= limit:
+            break
+    return recommendations
 
 
 def search_series(

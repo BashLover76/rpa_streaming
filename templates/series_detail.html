@@ -190,6 +190,26 @@
 </section>
 </div>
 </div>
+<section class="related-panel upcoming-recommendations">
+  <details open>
+    <summary><h2>À venir pour votre profil</h2></summary>
+    <p class="muted">Sélection basée sur l’historique du profil actif, parmi les contenus à venir connus.</p>
+    {% if upcoming_recommendations %}
+    <div class="related-grid">
+      {% for item in upcoming_recommendations %}
+      <a class="related-tile" href="{{ url_for('series_detail', series_id=item.serie_id) }}">
+        <div class="related-poster">
+          {% if item.poster_url %}<img src="{{ item.poster_url }}" alt="" loading="lazy">{% endif %}
+          <span class="platform-logo tile-platform platform-{{ item.plateforme or 'unknown' }}">{{ platform_labels.get(item.plateforme or 'unknown', item.plateforme or 'unknown') }}</span>
+        </div>
+        <strong>{{ item.titre }}</strong>
+        <small>{{ item.date_diffusion }} · S{{ item.saison }} E{{ item.episode }}</small>
+      </a>
+      {% endfor %}
+    </div>
+    {% else %}<p class="empty">Aucune sortie future correspondant à l’historique du profil actif.</p>{% endif %}
+  </details>
+</section>
 <section class="related-panel">
   <details open>
     <summary><h2>Séries liées et univers proche</h2></summary>
