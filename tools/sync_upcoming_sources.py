@@ -21,6 +21,12 @@ import httpx
 ROOT = Path(__file__).resolve().parents[1]
 DB_PATH = Path(__import__("os").environ.get("STREAMING_DB_PATH", "streaming.db"))
 SOURCES_PATH = ROOT / "config" / "upcoming_sources.json"
+DEFAULT_SOURCES = [
+    {
+        "name": "Crunchyroll News",
+        "url": "https://www.crunchyroll.com/fr/news/seasonal-lineup",
+    }
+]
 MONTHS = {
     "janvier": 1, "février": 2, "fevrier": 2, "mars": 3, "avril": 4,
     "mai": 5, "juin": 6, "juillet": 7, "août": 8, "aout": 8,
@@ -71,7 +77,13 @@ def extract_dates(text: str) -> list[str]:
 
 
 def main() -> None:
-    sources = json.loads(SOURCES_PATH.read_text(encoding="utf-8"))
+    if SOURCES_PATH.exists():
+        sources = json.loads(SOURCES_PATH.read_text(encoding="utf-8"))
+    else:
+        # Docker deployments can expose an older read-only config volume. Keep
+        # the public source fallback so the daily job remains functional.
+        print(f"Upcoming source config not found: {SOURCES_PATH}; using defaults")
+        sources = DEFAULT_SOURCES
     with sqlite3.connect(DB_PATH) as conn:
         conn.row_factory = sqlite3.Row
         catalog = conn.execute("SELECT id, titre, plateforme FROM series").fetchall()
