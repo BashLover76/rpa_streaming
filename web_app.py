@@ -367,12 +367,30 @@ def create_app() -> Flask:
     @app.get("/upcoming")
     def upcoming_view():
         active_profile = resolve_profile()
-        upcoming = fetch_profile_upcoming_recommendations(
-            0, [], profile_key=active_profile["key"], limit=48
+        settings = read_mobile_settings()
+        grid_size = settings["upcoming_grid_size"]
+        page_size = grid_size * grid_size
+        try:
+            page = max(1, int(request.args.get("page", 1)))
+        except ValueError:
+            abort(400, description="Paramètre de pagination invalide.")
+        sort_order = request.args.get("sort", "date")
+        if sort_order not in {"date", "title"}:
+            abort(400, description="Tri invalide.")
+        all_upcoming = fetch_profile_upcoming_recommendations(
+            0, [], profile_key=active_profile["key"], limit=None, sort_order=sort_order
         )
+        total = len(all_upcoming)
+        upcoming = all_upcoming[(page - 1) * page_size : page * page_size]
         return render_template(
             "upcoming.html",
             upcoming=upcoming,
+            page=page,
+            page_size=page_size,
+            grid_size=grid_size,
+            total=total,
+            total_pages=max(1, (total + page_size - 1) // page_size),
+            sort_order=sort_order,
             active_profile=active_profile,
             platform_labels=PLATFORM_LABELS,
         )
@@ -522,6 +540,9 @@ def create_app() -> Flask:
             "platform"
             if request.form.get("profile_progress_scope") == "platform"
             else "meta"
+        )
+        settings["upcoming_grid_size"] = clamp_int(
+            request.form.get("upcoming_grid_size"), default=8, minimum=4, maximum=12
         )
         write_json_file(MOBILE_SETTINGS_PATH, settings)
         return redirect(url_for("admin_alerts_view", saved="1"))
@@ -1129,6 +1150,9 @@ def read_mobile_settings() -> dict[str, Any]:
             "platform"
             if settings.get("profile_progress_scope") == "platform"
             else "meta"
+        ),
+        "upcoming_grid_size": clamp_int(
+            settings.get("upcoming_grid_size"), 8, 4, 12
         ),
     }
 
@@ -2181,7 +2205,8 @@ def fetch_profile_upcoming_recommendations(
     genres: list[str],
     *,
     profile_key: str | None,
-    limit: int = 12,
+    limit: int | None = 12,
+    sort_order: str = "date",
 ) -> list[dict[str, Any]]:
     """Return future releases matching the active profile's viewing taste."""
     wanted = {genre.casefold() for genre in genres}
@@ -2196,18 +2221,28 @@ def fetch_profile_upcoming_recommendations(
             wanted.update(genre.casefold() for genre in parse_genres(row[0]))
     if not wanted:
         return []
+    order_by = (
+        "s.titre COLLATE NOCASE, DATE(c.date_diffusion)"
+        if sort_order == "title"
+        else "DATE(c.date_diffusion), s.titre COLLATE NOCASE"
+    )
     rows = get_db().execute(
-        """SELECT c.serie_id, c.saison, c.episode, c.titre_episode,
+        f"""SELECT c.serie_id, c.saison, c.episode, c.titre_episode,
                   c.date_diffusion, c.episode_url, s.titre, s.poster_url,
                   s.plateforme, s.genres
            FROM calendar c JOIN series s ON s.id = c.serie_id
            WHERE c.date_diffusion >= DATE('now')
              AND c.serie_id != ?
+             AND NOT EXISTS (
+                 SELECT 1 FROM calendar released
+                 WHERE released.serie_id = c.serie_id
+                   AND released.date_diffusion < DATE('now')
+             )
              AND (? IS NULL OR NOT EXISTS (
                  SELECT 1 FROM history h
                  WHERE h.serie_id = c.serie_id AND h.profile_key = ?
              ))
-           ORDER BY DATE(c.date_diffusion), s.titre COLLATE NOCASE,
+           ORDER BY {order_by},
                     c.saison, c.episode""",
         (series_id, profile_key, profile_key),
     ).fetchall()
@@ -2223,7 +2258,7 @@ def fetch_profile_upcoming_recommendations(
             continue
         seen.add(key)
         recommendations.append(item)
-        if len(recommendations) >= limit:
+        if limit is not None and len(recommendations) >= limit:
             break
     return recommendations
 

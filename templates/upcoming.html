@@ -9,6 +9,15 @@
   <div class="stats"><span><strong>{{ upcoming|length }}</strong> sorties</span></div>
 </section>
 
+<form class="filters upcoming-filters" method="get">
+  <label>Tri
+    <select name="sort" onchange="this.form.submit()">
+      <option value="date" {% if sort_order == 'date' %}selected{% endif %}>Date la plus proche</option>
+      <option value="title" {% if sort_order == 'title' %}selected{% endif %}>Titre</option>
+    </select>
+  </label>
+</form>
+
 {% if upcoming %}
 <section class="related-panel upcoming-page-panel">
   <div class="related-grid">
@@ -26,5 +35,12 @@
 </section>
 {% else %}
 <p class="empty">Aucune sortie future correspondant à l’historique du profil actif.</p>
+{% endif %}
+{% if total_pages > 1 %}
+<nav class="pagination" aria-label="Pagination des sorties à venir">
+  {% if page > 1 %}<a href="{{ url_for('upcoming_view', page=page - 1, sort=sort_order) }}">Précédent</a>{% endif %}
+  <span>Page {{ page }} / {{ total_pages }} · {{ total }} contenus</span>
+  {% if page < total_pages %}<a href="{{ url_for('upcoming_view', page=page + 1, sort=sort_order) }}">Suivant</a>{% endif %}
+</nav>
 {% endif %}
 {% endblock %}

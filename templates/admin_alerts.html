@@ -40,6 +40,11 @@
         <option value="platform" {% if mobile_settings.profile_progress_scope == 'platform' %}selected{% endif %}>Profils de plateforme</option>
       </select>
     </label>
+    <label>Grille de la page « À venir » ({{ mobile_settings.upcoming_grid_size }} × {{ mobile_settings.upcoming_grid_size }})
+      <select name="upcoming_grid_size">
+        {% for size in [4, 6, 8, 10, 12] %}<option value="{{ size }}" {% if mobile_settings.upcoming_grid_size == size %}selected{% endif %}>{{ size }} × {{ size }}</option>{% endfor %}
+      </select>
+    </label>
     <button type="submit">Enregistrer</button>
   </form>
 </section>
