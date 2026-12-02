@@ -29,7 +29,15 @@ DEFAULT_SOURCES = [
     {
         "name": "Crunchyroll News",
         "url": "https://www.crunchyroll.com/fr/news/seasonal-lineup",
-    }
+    },
+    {
+        "name": "IMDb - What's on TV",
+        "url": "https://www.imdb.com/fr/whats-on-tv/?ref_=rlm_nv_menu",
+    },
+    {
+        "name": "IMDb - Fall TV Guide",
+        "url": "https://www.imdb.com/fr/whats-on-tv/fall-tv-guide/?ref_=fea_eds_top-1_wot_nav_2",
+    },
 ]
 MONTHS = {
     "janvier": 1, "février": 2, "fevrier": 2, "mars": 3, "avril": 4,

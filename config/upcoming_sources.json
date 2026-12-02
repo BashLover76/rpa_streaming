@@ -2,5 +2,13 @@
   {
     "name": "Crunchyroll News",
     "url": "https://www.crunchyroll.com/fr/news/seasonal-lineup"
+  },
+  {
+    "name": "IMDb - What's on TV",
+    "url": "https://www.imdb.com/fr/whats-on-tv/?ref_=rlm_nv_menu"
+  },
+  {
+    "name": "IMDb - Fall TV Guide",
+    "url": "https://www.imdb.com/fr/whats-on-tv/fall-tv-guide/?ref_=fea_eds_top-1_wot_nav_2"
   }
 ]
