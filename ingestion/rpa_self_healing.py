@@ -1084,7 +1084,10 @@ class SelfHealingRPA:
                 page.goto(
                     config.login_url, wait_until="domcontentloaded", timeout=60_000
                 )
-                self._optional_click(page, config, "cookie_accept")
+
+            # Disney+ may show its consent dialog after navigation and before
+            # the email form. Accept it before attempting any credential input.
+            self._optional_click(page, config, "cookie_accept")
 
             email_filled = self._fill_first_visible(
                 page, config.selectors.get("login_email"), email
@@ -1092,6 +1095,12 @@ class SelfHealingRPA:
             if email_filled:
                 self._optional_click(page, config, "login_submit")
                 page.wait_for_timeout(2_000)
+
+                # Disney+ presents a second step instead of displaying the
+                # password field immediately. Select the explicit password
+                # entry flow, then fill the field revealed by the page.
+                self._optional_click(page, config, "login_password_choice")
+                page.wait_for_timeout(500)
 
             password_filled = self._fill_first_visible(
                 page, config.selectors.get("login_password"), password

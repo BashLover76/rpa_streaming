@@ -81,18 +81,23 @@ def build_rpa_command(job: dict[str, Any]) -> list[str]:
             "--rm",
             service,
             "python",
-            "main_ingestion.py",
+            "tools/delete_series_history_rpa.py" if job.get("action") == "delete_history" else "main_ingestion.py",
             "--platform",
             platform,
             "--cdp-url",
             os.getenv("ADMIN_RPA_CDP_URL", "http://127.0.0.1:9222"),
-            "--rpa-mode",
-            "differential",
-            "--ingestion-source",
-            source,
-            "--skip-crunchyroll-api",
-            "--no-auto-start-chrome",
         ]
+        if job.get("action") == "delete_history":
+            command.extend([
+                "--title", str(job["title"]),
+                "--confirm-title", str(job["title"]),
+                "--apply",
+            ])
+            return command
+        command.extend([
+            "--rpa-mode", "differential", "--ingestion-source", source,
+            "--skip-crunchyroll-api", "--no-auto-start-chrome",
+        ])
         if profile_key:
             command.extend(["--profile-key", profile_key])
         return command
@@ -103,6 +108,16 @@ def build_rpa_command(job: dict[str, Any]) -> list[str]:
                 "ADMIN_RPA_COMMAND_TEMPLATE is required when ADMIN_RPA_RUNNER=command"
             )
         return shlex.split(template.format(platform=platform, profile_key=profile_key))
+    if job.get("action") == "delete_history":
+        return [
+            sys.executable,
+            "tools/delete_series_history_rpa.py",
+            "--platform", platform,
+            "--title", str(job["title"]),
+            "--confirm-title", str(job["title"]),
+            "--apply",
+            "--cdp-url", os.getenv("RPA_CDP_URL", "http://127.0.0.1:9222"),
+        ]
     command = [
         sys.executable,
         "main_ingestion.py",

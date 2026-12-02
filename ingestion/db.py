@@ -1064,6 +1064,31 @@ class StreamingDB:
             counts["series"] = 1
             return counts
 
+    def delete_history(
+        self,
+        series_id: int,
+        *,
+        platform: str | None = None,
+        profile_key: str | None = None,
+    ) -> int:
+        """Delete local viewing rows without deleting the catalog item."""
+        filters = ["serie_id = ?"]
+        parameters: list[Any] = [series_id]
+        if platform:
+            filters.append("plateforme_source = ?")
+            parameters.append(platform)
+        if profile_key:
+            filters.append("profile_key = ?")
+            parameters.append(profile_key)
+        where = " AND ".join(filters)
+        with self.connect() as conn:
+            count = conn.execute(
+                f"SELECT COUNT(*) FROM history WHERE {where}", parameters
+            ).fetchone()[0]
+            conn.execute(f"DELETE FROM history WHERE {where}", parameters)
+            conn.execute("DELETE FROM raw_history WHERE serie_id = ?", (series_id,))
+            return int(count)
+
     def update_imdb_metadata(
         self,
         series_id: int,

@@ -404,12 +404,18 @@ def create_app() -> Flask:
     def admin_delete_view():
         query = request.args.get("q", "").strip()
         movie_query = request.args.get("movie_q", "").strip()
+        platform = request.args.get("platform", "").strip()
+        profile_key = request.args.get("profile", "").strip()
         return render_template(
             "admin_delete.html",
-            series=fetch_admin_series(query),
-            movies=fetch_admin_movies(movie_query),
+            series=fetch_admin_series(query, platform=platform, profile_key=profile_key),
+            movies=fetch_admin_movies(movie_query, platform=platform, profile_key=profile_key),
             query=query,
             movie_query=movie_query,
+            selected_platform=platform,
+            selected_profile=profile_key,
+            delete_platforms=fetch_admin_platforms(),
+            delete_profiles=fetch_admin_history_profiles(),
             platform_labels=PLATFORM_LABELS,
         )
 
@@ -531,6 +537,50 @@ def create_app() -> Flask:
         return redirect(
             url_for(
                 "admin_delete_view", deleted_movie=counts["series"], backup=backup.name
+            )
+        )
+
+    @app.post("/admin/items/<int:item_id>/history/delete")
+    def admin_delete_item_history(item_id: int):
+        if request.form.get("confirmation") != "SUPPRIMER":
+            abort(400, description="Confirmation invalide.")
+        backup = backup_database(Path(current_app.config["DB_PATH"]), "history-delete")
+        platform = request.form.get("platform", "").strip() or None
+        profile_key = request.form.get("profile_key", "").strip() or None
+        deleted = StreamingDB(current_app.config["DB_PATH"]).delete_history(
+            item_id, platform=platform, profile_key=profile_key
+        )
+        return redirect(
+            url_for("admin_delete_view", deleted_history=deleted, backup=backup.name)
+        )
+
+    @app.post("/admin/items/<int:item_id>/platform-history/delete")
+    def admin_delete_platform_history(item_id: int):
+        if request.form.get("confirmation") != "SUPPRIMER":
+            abort(400, description="Confirmation invalide.")
+        item = get_db().execute(
+            "SELECT titre, plateforme FROM series WHERE id = ?", (item_id,)
+        ).fetchone()
+        if item is None:
+            abort(404)
+        platform = request.form.get("platform", "").strip() or item["plateforme"]
+        if not platform:
+            abort(400, description="Plateforme introuvable pour ce titre.")
+        known_platforms = {entry["platform"] for entry in fetch_admin_platforms()}
+        if platform not in known_platforms:
+            abort(400, description="Plateforme non configurée.")
+        job = enqueue_platform_history_delete(
+            platform,
+            title=item["titre"],
+            profile_key=request.form.get("profile_key", "").strip() or None,
+            source="web",
+        )
+        return redirect(
+            url_for(
+                "admin_delete_view",
+                platform=platform,
+                profile=request.form.get("profile_key", ""),
+                platform_job=Path(job["log_path"]).name,
             )
         )
 
@@ -1273,7 +1323,9 @@ def fetch_movie_stats() -> dict[str, int]:
     }
 
 
-def fetch_admin_series(search_term: str = "") -> list[dict[str, Any]]:
+def fetch_admin_series(
+    search_term: str = "", *, platform: str = "", profile_key: str = ""
+) -> list[dict[str, Any]]:
     """Build the series inventory displayed by the local admin page."""
     filters: list[str] = []
     parameters: list[Any] = []
@@ -1281,6 +1333,12 @@ def fetch_admin_series(search_term: str = "") -> list[dict[str, Any]]:
     if search_term:
         filters.append("s.titre LIKE ?")
         parameters.append(f"%{search_term}%")
+    if platform:
+        filters.append("COALESCE(h.plateforme_source, s.plateforme, 'unknown') = ?")
+        parameters.append(platform)
+    if profile_key:
+        filters.append("h.profile_key = ?")
+        parameters.append(profile_key)
 
     where_clause = f"WHERE {' AND '.join(filters)}" if filters else ""
     rows = (
@@ -1307,12 +1365,20 @@ def fetch_admin_series(search_term: str = "") -> list[dict[str, Any]]:
     return [dict(row) for row in rows]
 
 
-def fetch_admin_movies(search_term: str = "") -> list[dict[str, Any]]:
+def fetch_admin_movies(
+    search_term: str = "", *, platform: str = "", profile_key: str = ""
+) -> list[dict[str, Any]]:
     filters = ["LOWER(COALESCE(s.imdb_kind, '')) IN ('movie', 'film')"]
     parameters: list[Any] = []
     if search_term:
         filters.append("s.titre LIKE ?")
         parameters.append(f"%{search_term}%")
+    if platform:
+        filters.append("COALESCE(h.plateforme_source, s.plateforme, 'unknown') = ?")
+        parameters.append(platform)
+    if profile_key:
+        filters.append("h.profile_key = ?")
+        parameters.append(profile_key)
     rows = (
         get_db()
         .execute(
@@ -1335,6 +1401,15 @@ def fetch_admin_movies(search_term: str = "") -> list[dict[str, Any]]:
         .fetchall()
     )
     return [dict(row) for row in rows]
+
+
+def fetch_admin_history_profiles() -> list[str]:
+    rows = get_db().execute(
+        """SELECT DISTINCT profile_key FROM history
+           WHERE profile_key IS NOT NULL AND TRIM(profile_key) <> ''
+           ORDER BY profile_key COLLATE NOCASE"""
+    ).fetchall()
+    return [str(row[0]) for row in rows]
 
 
 def fetch_admin_platforms() -> list[dict[str, str]]:
@@ -1398,6 +1473,40 @@ def enqueue_rpa_platform(
         ADMIN_RPA_QUEUE.write_text(
             json.dumps(queue, ensure_ascii=False, indent=2), encoding="utf-8"
         )
+    subprocess.Popen(
+        [sys.executable, "-m", "tools.admin_rpa_worker"],
+        cwd=Path(__file__).resolve().parent,
+        stdout=subprocess.DEVNULL,
+        stderr=subprocess.DEVNULL,
+        start_new_session=True,
+    )
+    return job
+
+
+def enqueue_platform_history_delete(
+    platform: str,
+    *,
+    title: str,
+    profile_key: str | None = None,
+    source: str = "web",
+) -> dict[str, Any]:
+    timestamp = datetime.now().strftime("%Y%m%d-%H%M%S")
+    job = {
+        "id": uuid.uuid4().hex,
+        "platform": platform,
+        "action": "delete_history",
+        "title": title,
+        "profile_key": profile_key,
+        "source": source,
+        "created_at": datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
+        "log_path": str(Path("logs") / f"admin-delete-{platform}-{timestamp}.log"),
+    }
+    STATE_DIR.mkdir(parents=True, exist_ok=True)
+    Path(job["log_path"]).parent.mkdir(parents=True, exist_ok=True)
+    with locked_admin_rpa_queue():
+        queue = read_admin_rpa_queue()
+        queue.append(job)
+        ADMIN_RPA_QUEUE.write_text(json.dumps(queue, ensure_ascii=False, indent=2), encoding="utf-8")
     subprocess.Popen(
         [sys.executable, "-m", "tools.admin_rpa_worker"],
         cwd=Path(__file__).resolve().parent,

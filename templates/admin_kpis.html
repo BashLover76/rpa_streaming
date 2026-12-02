@@ -40,25 +40,25 @@
     {% for platform, runs in kpis.recent_ingestions.items() %}
       <article class="kpi-card ingestion-run-card">
         <span class="platform-label"><b class="platform-mark platform-{{ platform }}">{{ platform_labels.get(platform, platform) }}</b></span>
-        <div class="admin-list compact-list">
+        <div class="admin-list compact-list ingestion-run-list">
         {% for run in runs %}
-          <div class="admin-row">
-            <div>
-              <strong>{{ run.started_at }}</strong>
-              <span>{{ run.source }} · {{ run.mode or "n/a" }} · {{ run.duration }}</span>
+          <div class="ingestion-run-entry">
+            <strong class="ingestion-run-date">{{ run.started_at }}</strong>
+            <span class="ingestion-run-info">{{ run.source }} · {{ run.mode or "n/a" }} · {{ run.duration }}</span>
+            <span class="ingestion-run-profiles">
               {% if run.loaded_items_by_profile %}
-                <span>
                 {% for profile, count in run.loaded_items_by_profile.items() %}
                   {{ profile }}: {{ count }}{% if not loop.last %} · {% endif %}
                 {% endfor %}
-                </span>
+              {% else %}
+                Aucun profil détaillé
               {% endif %}
-              {% if run.error %}<span class="error-text">{{ run.error }}</span>{% endif %}
-            </div>
-            <div class="row-meta">
+            </span>
+            <div class="row-meta ingestion-run-status">
               <span class="status-dot {{ 'ok' if run.status == 'ok' else 'ko' }}">{{ run.status|upper }}</span>
               <span>+{{ run.inserted }}</span>
             </div>
+            {% if run.error %}<span class="error-text ingestion-run-error" title="{{ run.error }}">{{ run.error }}</span>{% endif %}
           </div>
         {% else %}
           <p class="empty">Aucune ingestion suivie.</p>

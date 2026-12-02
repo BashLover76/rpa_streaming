@@ -17,6 +17,7 @@
       "history_container": "[data-testid='cw-set-item-wrapper']",
       "history_rows": "[data-testid='cw-set-item-wrapper']",
       "cookie_accept": "button:has-text('Accepter'), button:has-text('Accept')",
+      "login_password_choice": "button:has-text('Je préfère entrer le mot de passe'), button:has-text('I prefer to enter my password')",
       "logged_in_indicator": "[data-testid='cw-set-item-wrapper'], a[href*='/home']",
       "login_email": "input[type='email'], input[name='email']",
       "login_password": "input[type='password'], input[name='password']",
