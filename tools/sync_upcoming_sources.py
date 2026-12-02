@@ -1,5 +1,9 @@
 """Refresh future release hints from configured editorial pages.
 
+The current public Crunchyroll lineup page is client-rendered. This collector
+keeps the HTML parser as a fallback; the structured/API extraction remains a
+tracked TODO until the page exposes a stable public payload.
+
 The pages are advisory sources. A candidate is stored only when its title can
 be matched to an existing local catalog item; this prevents an editorial page
 from creating unverified catalogue records. BetaSeries remains authoritative
