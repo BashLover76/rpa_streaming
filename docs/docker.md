@@ -302,9 +302,9 @@ python tools/install_rpa_cron.py
 La crontab installée depuis `ops/cron/rpa_streaming.crontab` exécute :
 
 - une mise à jour quotidienne des calendriers futurs BetaSeries à `03:30` ;
-- une collecte des sources éditoriales configurées dans
+- une collecte du lineup saisonnier Crunchyroll configuré dans
   `config/upcoming_sources.json` avant BetaSeries ; une source inaccessible est
-  journalisée puis ignorée sans interrompre les autres sources ;
+  journalisée puis ignorée sans interrompre la synchronisation ;
 - un full tous les jours à `04:00` ;
 - un différentiel toutes les 4 heures sur les autres créneaux : `00:00`,
   `08:00`, `12:00`, `16:00`, `20:00`.
